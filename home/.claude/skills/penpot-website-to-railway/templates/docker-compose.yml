@@ -1,0 +1,45 @@
+services:
+    # Local development: Vite dev server with live sync of source changes.
+    # Run `docker compose watch` (or `npm run dev` from the repo root).
+    frontend:
+        build:
+            context: .
+            dockerfile: frontend/Dockerfile
+        develop:
+            watch:
+                - action: sync
+                  path: ./frontend/src
+                  target: /app/src
+                  initial_sync: true
+                - action: sync
+                  path: ./frontend/public
+                  target: /app/public
+                  initial_sync: true
+                - action: sync
+                  path: ./frontend/index.html
+                  target: /app/index.html
+                - action: rebuild
+                  path: ./frontend/package.json
+        ports:
+            - '5173:5173'
+        networks:
+            - ##PROJECT_NAME##-network
+
+    # The production image exactly as it is deployed to Railway (static files via nginx).
+    # Run `docker compose --profile production up --build website`.
+    website:
+        profiles:
+            - production
+        build:
+            context: .
+            dockerfile: Dockerfile
+        environment:
+            - PORT=80
+        ports:
+            - '8080:80'
+        networks:
+            - ##PROJECT_NAME##-network
+
+networks:
+    ##PROJECT_NAME##-network:
+        driver: bridge

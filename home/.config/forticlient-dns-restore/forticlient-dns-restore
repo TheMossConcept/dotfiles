@@ -73,8 +73,16 @@ forticlient_resolv_conf_in_place() {
 
 # resolved lists no global servers of its own (resolved.conf sets none), so any that show up
 # while resolv.conf is the stub are leftovers from FortiClient's resolv.conf
+resolved_global_dns() {
+    # Read in full before matching: under pipefail, a filter that exits early can kill
+    # resolvectl with SIGPIPE and make the check report "no leftovers"
+    local status
+    status=$(resolvectl dns) || return 0
+    sed -nE 's/^Global: *([^ ].*)$/\1/p' <<< "$status"
+}
+
 resolved_has_leftover_dns() {
-    [[ $RESOLV_CONF -ef $STUB ]] && resolvectl dns | grep -qE '^Global: *[^ ]'
+    [[ $RESOLV_CONF -ef $STUB && -n $(resolved_global_dns) ]]
 }
 
 clean_up_after_vpn() {
@@ -86,7 +94,7 @@ clean_up_after_vpn() {
         rm -f "$BACKUP"
     fi
     if resolved_has_leftover_dns; then
-        echo "systemd-resolved still uses the VPN's DNS servers ($(resolvectl dns | head -n 1)), restarting it"
+        echo "systemd-resolved still uses the VPN's DNS servers ($(resolved_global_dns)), restarting it"
         systemctl restart systemd-resolved || echo "Could not restart systemd-resolved"
     fi
 }
